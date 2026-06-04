@@ -10,10 +10,6 @@ const SINGLETON_EXTERNALS = [
   "vfile",
   "vfile/*",
   "unified",
-  "playwright",
-  "playwright-core",
-  "chromium-bidi/lib/cjs/bidiMapper/BidiMapper",
-  "chromium-bidi/lib/cjs/cdp/CdpConnection",
 ];
 
 export default defineConfig({
@@ -28,7 +24,15 @@ export default defineConfig({
   treeshake: true,
   target: "es2022",
   splitting: false,
+  noExternal: [/^(?!@jackyzha0\/quartz|preact|vfile|unified)/],
   external: SINGLETON_EXTERNALS,
+  esbuildOptions(options) {
+    options.external = [
+      ...(options.external || []),
+      "chromium-bidi/lib/cjs/bidiMapper/BidiMapper",
+      "chromium-bidi/lib/cjs/cdp/CdpConnection",
+    ];
+  },
   outDir: "dist",
   platform: "node",
 });
