@@ -5,7 +5,7 @@ import * as path from 'path';
 import { chromium } from 'playwright';
 
 // src/transformer.ts
-var DegreeMode = {
+var DegreeModeValues = {
   Radians: "radians",
   Degrees: "degrees"
 };
@@ -35,7 +35,7 @@ var DEFAULT_GRAPH_SETTINGS = {
   bottom: -7,
   top: 7,
   grid: true,
-  degreeMode: DegreeMode.Radians,
+  degreeMode: DegreeModeValues.Radians,
   hideAxisNumbers: false,
   xAxisLogarithmic: false,
   yAxisLogarithmic: false
@@ -80,20 +80,20 @@ function parseSettings(settingsStr) {
     const trimmed = line.trim();
     if (!trimmed) continue;
     const parts = trimmed.split("=");
-    const key = parts[0];
+    const key = parts[0]?.trim();
     if (!key) continue;
     const valueParts = parts.slice(1);
     const val = valueParts.length > 0 ? valueParts.join("=").trim() : void 0;
-    switch (key.trim()) {
+    switch (key) {
       case "hideAxisNumbers":
       case "xAxisLogarithmic":
       case "yAxisLogarithmic":
       case "grid":
-        settings[key.trim()] = val ? val.toLowerCase() === "true" : true;
+        settings[key] = val ? val.toLowerCase() === "true" : true;
         break;
       case "xAxisLabel":
       case "yAxisLabel":
-        if (val) settings[key.trim()] = val;
+        if (val) settings[key] = val;
         break;
       case "top":
       case "bottom":
@@ -101,18 +101,21 @@ function parseSettings(settingsStr) {
       case "right":
       case "width":
       case "height":
-        if (val) settings[key.trim()] = simpleEvaluate(val);
+        if (val) settings[key] = simpleEvaluate(val);
         break;
       case "degreeMode":
         if (val) {
-          const mode = parseStringToEnum(DegreeMode, val);
-          if (mode) settings[key.trim()] = mode;
+          const mode = parseStringToEnum(
+            DegreeModeValues,
+            val
+          );
+          if (mode !== null) settings.degreeMode = mode;
         }
         break;
       case "defaultColor":
         if (val) {
           const color = parseColor(val);
-          if (color) settings[key.trim()] = color;
+          if (color) settings.defaultColor = color;
         }
         break;
     }
@@ -228,7 +231,7 @@ async function generateDesmosSVG(equations, settings) {
         });
         calc.setMathBounds({ left: ${fullSettings.left}, right: ${fullSettings.right}, bottom: ${fullSettings.bottom}, top: ${fullSettings.top} });
         calc.updateSettings({
-            degreeMode: ${fullSettings.degreeMode === DegreeMode.Degrees},
+            degreeMode: ${fullSettings.degreeMode === DegreeModeValues.Degrees},
             showGrid: ${fullSettings.grid},
             showXAxis: ${!fullSettings.hideAxisNumbers},
             showYAxis: ${!fullSettings.hideAxisNumbers},
@@ -243,21 +246,30 @@ async function generateDesmosSVG(equations, settings) {
 </body>
 </html>`;
     await page.setContent(html);
-    await page.waitForFunction(() => window.desmosReady === true, { timeout: 1e4 });
-    const svgData = await page.evaluate(async ({ width, height }) => {
-      const calc = window.calculator;
-      if (!calc) return void 0;
-      return new Promise((resolve) => {
-        calc.asyncScreenshot({
-          mode: "preserveX",
-          width,
-          height,
-          targetPixelRatio: 1,
-          format: "svg",
-          showLabels: true
-        }, (data) => resolve(data));
-      });
-    }, { width: fullSettings.width, height: fullSettings.height });
+    await page.waitForFunction(
+      () => window.desmosReady === true,
+      { timeout: 1e4 }
+    );
+    const svgData = await page.evaluate(
+      async ({ width, height }) => {
+        const calc = window.calculator;
+        if (!calc) return void 0;
+        return new Promise((resolve) => {
+          calc.asyncScreenshot(
+            {
+              mode: "preserveX",
+              width,
+              height,
+              targetPixelRatio: 1,
+              format: "svg",
+              showLabels: true
+            },
+            (data) => resolve(data)
+          );
+        });
+      },
+      { width: fullSettings.width, height: fullSettings.height }
+    );
     if (!svgData) {
       throw new Error("Failed to capture Desmos screenshot: svgData is undefined");
     }
@@ -277,7 +289,7 @@ var DesmosGraph = () => {
           }
           const nodesToProcess = [];
           visit(tree, "code", (node, index, parent) => {
-            if (node.lang === "desmos-graph") {
+            if (node.lang === "desmos-graph" && parent) {
               nodesToProcess.push({ node, index, parent });
             }
           });
@@ -291,7 +303,7 @@ var DesmosGraph = () => {
           }
           const ext = path.extname(relativePath);
           const nameWithoutExt = relativePath.substring(0, relativePath.length - ext.length);
-          const cleanPath = nameWithoutExt.replace(/^(content[\/\\])?notes[\/\\]/, "");
+          const cleanPath = nameWithoutExt.replace(/^(content[/\\\\])?notes[/\\\\]/, "");
           const safeBasename = cleanPath.replace(/[^a-zA-Z0-9-_]/g, "-").toLowerCase();
           let graphCount = 1;
           for (const { node, index, parent } of nodesToProcess) {
