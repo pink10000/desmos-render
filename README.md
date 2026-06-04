@@ -1,6 +1,6 @@
 # quartz-plugin-desmos
 
-Converts Desmos graph code blocks into static SVG images during the Quartz build process. 
+Converts Desmos graph code blocks into static SVG images during the Quartz build process.
 
 This plugin (closely) matches the functionality of [obsidian-desmos](https://github.com/Nigecat/obsidian-desmos).
 
